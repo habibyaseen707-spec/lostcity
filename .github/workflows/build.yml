@@ -1,0 +1,38 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locate project
+        run: |
+          if [ -f ProjectZero-LostCity.zip ]; then
+            mkdir -p _build && unzip -oq ProjectZero-LostCity.zip -d _build
+            echo "DIR=_build" >> $GITHUB_ENV
+          else
+            echo "DIR=." >> $GITHUB_ENV
+          fi
+      - name: Fetch Three.js if missing
+        run: |
+          W="$DIR/app/src/main/assets/www"
+          if [ ! -s "$W/three.min.js" ]; then
+            mkdir -p /tmp/t && cd /tmp/t && npm pack three@0.149.0 && tar xzf three-0.149.0.tgz
+            cp /tmp/t/package/build/three.min.js "$GITHUB_WORKSPACE/$W/three.min.js"
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '8.4'
+      - name: Build debug APK
+        run: cd "$DIR" && gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ProjectZero-LostCity-APK
+          path: ${{ env.DIR }}/app/build/outputs/apk/debug/app-debug.apk
